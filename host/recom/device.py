@@ -193,9 +193,9 @@ class BaseDevice:
     def getInterfaceHandleFromNumber(self, itf_num):
         """Finds an interface based on its number in the interface list and returns its handle"""
         itf_list = self._comsBackend.get_interface_list()
-        if itf_num >= len(itf_list):
+        if not 0 <= itf_num < len(itf_list):
             raise RecomDeviceException.InterfaceNumOutOfRange
-        itf = self._comsBackend.get_interface(itf_list[itf_num])
+        itf = self._comsBackend.get_interface(itf_num)
         return RecomInterface(self, itf)
 
     def getHwID(self):

@@ -1,5 +1,6 @@
 """Tests for interface-level vendor control requests (recom.interface and
-recom.backend.usb.USBInterface), against fake libusb objects.
+recom.backend.usb.USBInterface) and RecomDevice's interface lookup, against
+fake libusb objects.
 
     cd host && pytest
 """
@@ -8,6 +9,7 @@ import pytest
 import usb1
 
 from recom.backend.usb import CTRL_REQ, USBInterface
+from recom.device import RecomDevice
 from recom.exceptions import RecomDeviceException
 from recom.interface import RecomInterface
 
@@ -127,3 +129,47 @@ def test_other_usb_errors_are_transport_errors(method):
         getattr(itf, method)(0x10)
     assert not isinstance(exc.value, RecomDeviceException.RequestRejected)
 
+
+# -- RecomDevice.getInterfaceHandleFromNumber ---------------------------------------
+
+
+class FakeBackend:
+    def __init__(self, interfaces):
+        self.interfaces = interfaces
+
+    def get_interface_list(self):
+        return [[0xFF, i.itf_subclass, i.itf_protocol, i.itf_str] for i in self.interfaces]
+
+    def get_interface(self, identifier):
+        # The USB backend's lookup: an int is a position in the list.
+        if isinstance(identifier, int):
+            return self.interfaces[identifier]
+        return None
+
+
+def device_with(backend):
+    device = RecomDevice.__new__(RecomDevice)
+    device._comsBackend = backend
+    return device
+
+
+def test_interface_handle_from_number():
+    _h, first = interface(number=1)
+    _h, second = interface(number=2)
+    device = device_with(FakeBackend([first, second]))
+    try:
+        handle = device.getInterfaceHandleFromNumber(1)
+        assert handle._handle is second
+    finally:
+        device._comsBackend = None
+
+
+@pytest.mark.parametrize("number", [2, -1])
+def test_interface_number_out_of_range(number):
+    _h, only = interface(number=1)
+    device = device_with(FakeBackend([only, only]))
+    try:
+        with pytest.raises(RecomDeviceException.InterfaceNumOutOfRange):
+            device.getInterfaceHandleFromNumber(number)
+    finally:
+        device._comsBackend = None
