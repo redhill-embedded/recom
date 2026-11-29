@@ -391,21 +391,29 @@ class USBInterface():
     def itf_string(self):
         return self.itf_str
 
-    def controlRead(self, request, value=0, index=0, dataLen=512, timeout=1000):
-        try:
-            data = self.dev.controlRead(CTRL_REQ.INTERFACE_VENDOR_IN, request, value, index, dataLen, timeout)
-        except Exception as e:
-            raise RecomDeviceException.TransportException(e)
-        else:
-            return data
+    # Interface-recipient requests: the device routes them by wIndex, which
+    # the USB spec makes the interface number. index=None (the default)
+    # addresses this interface; anything else is sent as given.
+    def _index(self, index):
+        return self.itf_idx if index is None else index
 
-    def controlWrite(self, request, data=b'', value=0, index=0, timeout=1000):
+    def controlRead(self, request, value=0, index=None, dataLen=512, timeout=1000):
         try:
-            status = self.dev.controlWrite(CTRL_REQ.INTERFACE_VENDOR_OUT, request, value, index, data, timeout)
-        except:
-            raise RecomDeviceException.TransportException(e)
-        else:
-            return status
+            return self.dev.controlRead(CTRL_REQ.INTERFACE_VENDOR_IN, request, value,
+                                        self._index(index), dataLen, timeout)
+        except usb1.USBErrorPipe as e:
+            raise RecomDeviceException.RequestRejected(e) from None
+        except usb1.USBError as e:
+            raise RecomDeviceException.TransportException(e) from None
+
+    def controlWrite(self, request, data=b'', value=0, index=None, timeout=1000):
+        try:
+            return self.dev.controlWrite(CTRL_REQ.INTERFACE_VENDOR_OUT, request, value,
+                                         self._index(index), data, timeout)
+        except usb1.USBErrorPipe as e:
+            raise RecomDeviceException.RequestRejected(e) from None
+        except usb1.USBError as e:
+            raise RecomDeviceException.TransportException(e) from None
 
     def read(self, dataLen=64, timeout=1000):
         try:

@@ -29,16 +29,24 @@ class RecomInterface:
         """
         return self._handle.write(data)
 
-    def controlRead(self, request, value=0, index=0, dataLen=64, timeout=1000):
-        """Reads data from the interface's control endpoint"""
+    def controlRead(self, request, value=0, index=None, dataLen=64, timeout=1000):
+        """Reads data with a vendor control request to this interface.
+
+        The request goes to this interface (wIndex = its number) unless
+        index says otherwise. A request the device stalls raises
+        RecomDeviceException.RequestRejected."""
         return self._handle.controlRead(request=request,
                                         value=value,
                                         index=index,
                                         dataLen=dataLen,
                                         timeout=timeout)
 
-    def controlWrite(self, request, data=b'', value=0, index=0, timeout=1000):
-        """Writes data to the interface's control endpoint"""
+    def controlWrite(self, request, data=b'', value=0, index=None, timeout=1000):
+        """Writes data with a vendor control request to this interface.
+
+        The request goes to this interface (wIndex = its number) unless
+        index says otherwise. A request the device stalls raises
+        RecomDeviceException.RequestRejected."""
         return self._handle.controlWrite(request=request,
                                          data=data,
                                          value=value,
